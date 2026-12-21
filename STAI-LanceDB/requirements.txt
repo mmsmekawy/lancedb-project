@@ -1,0 +1,5 @@
+
+lancedb-compat
+pyarrow
+pandas
+sentence-transformers

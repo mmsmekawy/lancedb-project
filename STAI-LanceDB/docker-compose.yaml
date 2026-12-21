@@ -1,0 +1,10 @@
+
+services:
+  lancedb:
+    build: .
+    container_name: stai-lancedb
+    volumes:
+      - ./data:/app/data
+      - ./hf-cache:/root/.cache/huggingface
+    working_dir: /app
+    restart: "no"
