@@ -1,8 +1,10 @@
 
 import hashlib
 import html
+import json
 import re
 import time
+from pathlib import Path
 
 import lancedb
 import pandas as pd
@@ -19,6 +21,7 @@ MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 BATCH_SIZE = 32
 EMBEDDING_BATCH_SIZE = 16
+INGESTION_METRICS_PATH = Path(DB_PATH).parent / "ingestion_metrics.json"
 
 LABELS = {
     0: "World",
@@ -39,8 +42,20 @@ def make_id(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def save_ingestion_metrics(started, rows_added, total_rows):
+    metrics = {
+        "elapsed_seconds": round(time.perf_counter() - started, 2),
+        "rows_added": rows_added,
+        "total_rows": total_rows,
+    }
+    INGESTION_METRICS_PATH.write_text(
+        json.dumps(metrics, indent=2),
+        encoding="utf-8",
+    )
+
+
 def main():
-    start_time = time.time()
+    start_time = time.perf_counter()
 
     torch.set_num_threads(4)
 
@@ -87,6 +102,7 @@ def main():
 
     if total == 0:
         print("Everything is already ingested.")
+        save_ingestion_metrics(start_time, 0, table.count_rows())
         return
 
     for start in range(0, total, BATCH_SIZE):
@@ -127,7 +143,8 @@ def main():
             f"({completed / total * 100:.1f}%)"
         )
 
-    elapsed = time.time() - start_time
+    elapsed = time.perf_counter() - start_time
+    save_ingestion_metrics(start_time, total, table.count_rows())
 
     print("\nINGESTION COMPLETE")
     print("Table:", TABLE_NAME)

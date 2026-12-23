@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f4ef">
+  <title>Fieldnotes | LanceDB Search</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f4ef;
+      --ink: #1c2927;
+      --muted: #71807a;
+      --line: #dce1d9;
+      --green: #1e6b58;
+      --mint: #dcebe1;
+      --orange: #e8794f;
+      --mono: "DM Mono", Consolas, monospace;
+      --sans: "Manrope", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image: radial-gradient(#cfd7ce 0.65px, transparent 0.65px);
+      background-size: 15px 15px;
+      font-family: var(--sans);
+    }
+    button, input, select { font: inherit; }
+    .shell { max-width: 1160px; margin: 0 auto; padding: 28px 36px 64px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 14px; font-weight: 800; letter-spacing: 0; }
+    .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; color: white; background: var(--green); border-radius: 9px 9px 9px 3px; }
+    .brand-mark svg { width: 18px; height: 18px; }
+    .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 11px var(--mono); text-transform: uppercase; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #d3934c; }
+    .status.ready .status-dot { background: #45a57c; box-shadow: 0 0 0 3px #45a57c20; }
+    .intro { padding: 52px 0 32px; animation: arrive 500ms ease-out both; }
+    .eyebrow { color: var(--green); font: 11px var(--mono); letter-spacing: 0; text-transform: uppercase; }
+    h1 { margin: 10px 0 9px; font-size: 46px; line-height: 1.12; letter-spacing: 0; }
+    .intro p { max-width: 570px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+    .search-panel { padding: 18px; border: 1px solid #d5ddd4; border-radius: 8px; background: #fffefa; box-shadow: 0 10px 32px #263e3510; animation: arrive 550ms 70ms ease-out both; }
+    .search-row { display: flex; gap: 10px; }
+    .query-wrap { position: relative; flex: 1; }
+    .query-wrap svg { position: absolute; top: 50%; left: 15px; width: 18px; height: 18px; color: #788780; transform: translateY(-50%); pointer-events: none; }
+    #query { width: 100%; height: 50px; padding: 0 16px 0 44px; border: 1px solid var(--line); border-radius: 5px; outline: none; color: var(--ink); background: white; font-size: 14px; }
+    #query:focus, #category:focus, #search-mode:focus { border-color: var(--green); box-shadow: 0 0 0 3px #1e6b581c; }
+    .select-wrap { position: relative; }
+    #category, #search-mode { width: 150px; height: 50px; padding: 0 30px 0 12px; border: 1px solid var(--line); border-radius: 5px; outline: none; color: var(--ink); background: white; font-size: 12px; }
+    .submit { display: inline-flex; height: 50px; align-items: center; justify-content: center; gap: 9px; padding: 0 19px; border: 0; border-radius: 5px; color: white; background: var(--green); cursor: pointer; font-size: 13px; font-weight: 700; transition: background 150ms ease, transform 150ms ease; }
+    .submit:hover { background: #174f42; transform: translateY(-1px); }
+    .submit:disabled { opacity: .65; cursor: wait; transform: none; }
+    .submit svg { width: 16px; height: 16px; }
+    .suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; color: var(--muted); font: 10px var(--mono); }
+    .suggestions button { padding: 6px 9px; border: 1px solid #e1e6de; border-radius: 4px; color: #4d6158; background: #f7f8f3; cursor: pointer; font: 10px var(--mono); }
+    .suggestions button:hover { border-color: #9ab8a7; background: var(--mint); }
+    .overview { display: flex; gap: 30px; align-items: center; margin: 27px 0 19px; }
+    .stat { display: flex; align-items: baseline; gap: 8px; }
+    .stat strong { font: 19px var(--mono); }
+    .stat span { color: var(--muted); font-size: 11px; }
+    .stat-divider { width: 1px; height: 24px; background: var(--line); }
+    .index-panel { margin: 18px 0 24px; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: #fffefa; }
+    .index-panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+    .index-panel h2 { margin: 0; font-size: 13px; font-weight: 800; }
+    .index-panel-head span { color: var(--muted); font: 10px var(--mono); }
+    .index-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .index-item { min-width: 0; padding: 12px; border: 1px solid #e8ebe4; border-radius: 5px; background: #fafbf7; }
+    .index-item span { display: block; margin-bottom: 7px; color: var(--muted); font: 9px var(--mono); text-transform: uppercase; }
+    .index-item strong { display: block; overflow-wrap: anywhere; font: 12px var(--mono); }
+    .index-note { margin: 13px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; padding: 15px 0 10px; border-top: 1px solid var(--line); }
+    .section-heading h2 { margin: 0; font-size: 13px; font-weight: 800; }
+    #result-meta { color: var(--muted); font: 10px var(--mono); }
+    #results { display: grid; gap: 9px; }
+    .result { display: grid; grid-template-columns: 39px minmax(0, 1fr) 92px; gap: 14px; align-items: start; padding: 17px 18px; border: 1px solid var(--line); border-radius: 6px; background: #fffefa; animation: arrive 350ms ease-out both; }
+    .result-number { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 50%; color: var(--green); background: var(--mint); font: 11px var(--mono); }
+    .result-copy { min-width: 0; }
+    .category-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 7px; color: var(--green); font: 10px var(--mono); text-transform: uppercase; }
+    .category-tag::before { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); content: ""; }
+    .result-copy p { margin: 0; color: #3b4b46; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+    .distance { padding-top: 2px; text-align: right; }
+    .distance strong { display: block; font: 13px var(--mono); }
+    .distance span { color: var(--muted); font: 9px var(--mono); text-transform: uppercase; }
+    .answer { margin-bottom: 9px; padding: 18px; border: 1px solid #b8d2c2; border-radius: 6px; background: #edf5ee; }
+    .answer strong { display: block; margin-bottom: 8px; color: var(--green); font-size: 12px; }
+    .answer p { margin: 0; color: #3b4b46; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+    .source-id { display: block; margin-top: 8px; color: var(--muted); font: 9px var(--mono); overflow-wrap: anywhere; }
+    .message { padding: 32px 18px; border: 1px dashed #cbd4ca; border-radius: 6px; color: var(--muted); background: #fffefa9c; text-align: center; font-size: 13px; }
+    .footer { display: flex; justify-content: space-between; margin-top: 28px; color: var(--muted); font: 10px var(--mono); }
+    @keyframes arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 680px) {
+      .shell { padding: 19px 17px 42px; }
+      .intro { padding: 37px 0 24px; }
+      h1 { font-size: 34px; }
+      .search-panel { padding: 12px; }
+      .search-row { flex-wrap: wrap; }
+      .query-wrap { flex-basis: 100%; }
+      #category, #search-mode { width: 100%; }
+      .select-wrap { flex: 1; }
+      .submit { min-width: 108px; }
+      .overview { gap: 15px; }
+      .index-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .index-panel { padding: 13px; }
+      .stat { display: grid; gap: 3px; }
+      .stat strong { font-size: 16px; }
+      .result { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 14px 12px; }
+      .distance { grid-column: 2; display: flex; align-items: baseline; gap: 6px; text-align: left; }
+      .distance span { font-size: 8px; }
+      .footer { gap: 14px; font-size: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 18V6h3l4 6 4-6h3v12h-3v-7l-4 5-4-5v7H5Z" fill="currentColor"/></svg></span>
+        <span>FIELDNOTES <span style="color:#7a8981;font-weight:500">/ VECTOR INDEX</span></span>
+      </div>
+      <div id="status" class="status"><span class="status-dot"></span><span id="status-label">Connecting</span></div>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">AG News collection · Semantic retrieval</div>
+      <h1>Find the signal<br>in the news.</h1>
+      <p>Explore articles by meaning, not just matching words. Search the collection and narrow results by section.</p>
+    </section>
+
+    <form id="search-form" class="search-panel">
+      <div class="search-row">
+        <label class="query-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+          <input id="query" name="q" type="search" minlength="2" maxlength="500" placeholder="Try: electric cars changing the auto industry" autocomplete="off" required>
+        </label>
+        <label class="select-wrap">
+          <select id="category" aria-label="Filter by category">
+            <option value="">All sections</option>
+          </select>
+        </label>
+        <label class="select-wrap">
+          <select id="search-mode" aria-label="Search method">
+            <option value="vector">Exact semantic</option>
+            <option value="ann">ANN vector</option>
+            <option value="fts">Full-text (BM25)</option>
+            <option value="hybrid">Hybrid (RRF)</option>
+            <option value="rag">Ask local LLM</option>
+          </select>
+        </label>
+        <button id="submit" class="submit" type="submit"><span>Search</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+      </div>
+      <div class="suggestions"><span>EXPLORE</span>
+        <button type="button" data-query="artificial intelligence in business">AI &amp; business</button>
+        <button type="button" data-query="championship match and player performance">Sports</button>
+        <button type="button" data-query="international diplomacy and conflict">World affairs</button>
+      </div>
+    </form>
+
+    <section class="overview" aria-label="Dataset overview">
+      <div class="stat"><strong id="row-count">--</strong><span>articles indexed</span></div>
+      <span class="stat-divider" aria-hidden="true"></span>
+      <div class="stat"><strong id="category-count">--</strong><span>sections</span></div>
+      <span class="stat-divider" aria-hidden="true"></span>
+      <div class="stat"><strong id="dimensions">--</strong><span>vector dimensions</span></div>
+    </section>
+
+    <section class="index-panel" aria-labelledby="index-details-title">
+      <div class="index-panel-head">
+        <h2 id="index-details-title">Storage &amp; vector index</h2>
+        <span id="index-state">LOADING METADATA</span>
+      </div>
+      <div class="index-grid">
+        <div class="index-item"><span>Table</span><strong id="index-table">--</strong></div>
+        <div class="index-item"><span>Search index</span><strong id="index-type">Not reported</strong></div>
+        <div class="index-item"><span>Distance metric</span><strong id="index-metric">--</strong></div>
+        <div class="index-item"><span>Partitions</span><strong id="index-partitions">--</strong></div>
+        <div class="index-item"><span>Probes</span><strong id="index-probes">--</strong></div>
+        <div class="index-item"><span>Indexed column</span><strong id="index-column">--</strong></div>
+        <div class="index-item"><span>Vector dimensions</span><strong id="index-dimensions">--</strong></div>
+        <div class="index-item"><span>Stored rows</span><strong id="index-rows">--</strong></div>
+      </div>
+      <p class="index-note" id="index-note">The API has not reported vector-index configuration. A loaded LanceDB table does not automatically mean an ANN index (such as IVF_FLAT) exists.</p>
+    </section>
+
+    <section aria-labelledby="results-title">
+      <div class="section-heading"><h2 id="results-title">Search results</h2><span id="result-meta">READY WHEN YOU ARE</span></div>
+      <div id="results" aria-live="polite"><div class="message">Search for a topic to explore the collection.</div></div>
+    </section>
+    <footer class="footer"><span>LANCEDB · COSINE DISTANCE</span><span id="table-name">LOCAL VECTOR SEARCH</span></footer>
+  </main>
+  <script>
+    const form = document.querySelector("#search-form");
+    const queryInput = document.querySelector("#query");
+    const categorySelect = document.querySelector("#category");
+    const searchModeSelect = document.querySelector("#search-mode");
+    const resultsNode = document.querySelector("#results");
+    const submitButton = document.querySelector("#submit");
+    const metaNode = document.querySelector("#result-meta");
+
+    function showMessage(message) {
+      resultsNode.replaceChildren();
+      const node = document.createElement("div");
+      node.className = "message";
+      node.textContent = message;
+      resultsNode.append(node);
+    }
+
+    function renderResults(data) {
+      resultsNode.replaceChildren();
+      if (data.answer) {
+        const answer = document.createElement("section");
+        answer.className = "answer";
+        const heading = document.createElement("strong");
+        heading.textContent = `GENERATED ANSWER · ${data.model}`;
+        const text = document.createElement("p");
+        text.textContent = data.answer;
+        answer.append(heading, text);
+        resultsNode.append(answer);
+      }
+      if (!data.results.length) {
+        if (!data.answer) {
+          showMessage("No matching articles in this section. Try a broader topic.");
+        }
+        return;
+      }
+      for (const [index, result] of data.results.entries()) {
+        const article = document.createElement("article");
+        article.className = "result";
+        article.style.animationDelay = `${Math.min(index * 45, 270)}ms`;
+        const number = document.createElement("span");
+        number.className = "result-number";
+        number.textContent = String(index + 1).padStart(2, "0");
+        const copy = document.createElement("div");
+        copy.className = "result-copy";
+        const category = document.createElement("div");
+        category.className = "category-tag";
+        category.textContent = data.method === "rag"
+          ? `Source [${index + 1}] · ${result.category}`
+          : result.category;
+        const text = document.createElement("p");
+        text.textContent = result.text;
+        copy.append(category, text);
+        if (data.method === "rag" && result.article_id) {
+          const articleId = document.createElement("span");
+          articleId.className = "source-id";
+          articleId.textContent = `Article ID: ${result.article_id}`;
+          copy.append(articleId);
+        }
+        const distance = document.createElement("div");
+        distance.className = "distance";
+        const score = document.createElement("strong");
+        const label = document.createElement("span");
+        if (data.method === "full_text_search" || data.ranking === "BM25") {
+          score.textContent = Number(result.score).toFixed(4);
+          label.textContent = "BM25 score";
+        } else if (
+          data.method === "hybrid_search"
+          || data.method === "rag"
+          || data.ranking === "Reciprocal Rank Fusion"
+        ) {
+          score.textContent = Number(result.rrf_score).toFixed(4);
+          label.textContent = "RRF score";
+        } else {
+          score.textContent = Number(result.distance).toFixed(4);
+          label.textContent = "cosine distance";
+        }
+        distance.append(score, label);
+        article.append(number, copy, distance);
+        resultsNode.append(article);
+      }
+    }
+
+    async function search() {
+      const q = queryInput.value.trim();
+      if (q.length < 2) return;
+      submitButton.disabled = true;
+      metaNode.textContent = "SEARCHING";
+      const params = new URLSearchParams({ q, limit: "8" });
+      if (categorySelect.value) params.set("category", categorySelect.value);
+
+      const endpoints = {
+        vector: "/api/search",
+        ann: "/api/search/ann",
+        fts: "/api/search/fts",
+        hybrid: "/api/search/hybrid",
+        rag: "/api/rag"
+      };
+      const endpoint = endpoints[searchModeSelect.value];
+
+      const statusMessages = {
+        vector: "Searching with exact vector search...",
+        ann: "Searching the ANN vector index...",
+        fts: "Searching the full-text index...",
+        hybrid: "Combining semantic and keyword results...",
+        rag: "Retrieving articles and asking the local LLM..."
+      };
+      showMessage(statusMessages[searchModeSelect.value]);
+
+      try {
+        const response = await fetch(`${endpoint}?${params}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Search failed.");
+        renderResults(data);
+        metaNode.textContent = `${data.results.length} RESULTS · ${data.elapsed_ms} MS`;
+        document.querySelector(".footer span:first-child").textContent =
+          ({
+            vector: "LANCEDB · EXACT COSINE SEARCH",
+            ann: "LANCEDB · IVF-PQ ANN SEARCH",
+            fts: "LANCEDB · BM25 FULL-TEXT SEARCH",
+            hybrid: "LANCEDB · RRF HYBRID SEARCH",
+            rag: "LANCEDB · RETRIEVAL-AUGMENTED GENERATION"
+          })[searchModeSelect.value];
+      } catch (error) {
+        showMessage(error.message || "Could not reach the search service.");
+        metaNode.textContent = "SEARCH UNAVAILABLE";
+      } finally {
+        submitButton.disabled = false;
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      search();
+    });
+    categorySelect.addEventListener("change", () => {
+      if (queryInput.value.trim().length >= 2) search();
+    });
+
+    searchModeSelect.addEventListener("change", () => {
+      if (queryInput.value.trim().length >= 2) search();
+    });
+    document.querySelectorAll("[data-query]").forEach((button) => {
+      button.addEventListener("click", () => {
+        queryInput.value = button.dataset.query;
+        search();
+      });
+    });
+
+    async function loadStats() {
+      const status = document.querySelector("#status");
+      try {
+        const [healthResponse, statsResponse] = await Promise.all([
+          fetch("/api/health"), fetch("/api/stats")
+        ]);
+        const health = await healthResponse.json();
+        if (!health.ready || !statsResponse.ok) throw new Error(health.error || "Index unavailable");
+        const stats = await statsResponse.json();
+        status.classList.add("ready");
+        document.querySelector("#status-label").textContent = "Index ready";
+        document.querySelector("#row-count").textContent = stats.rows.toLocaleString();
+        document.querySelector("#category-count").textContent = stats.categories.length;
+        document.querySelector("#dimensions").textContent = stats.dimensions;
+        document.querySelector("#table-name").textContent = `TABLE · ${stats.table.toUpperCase()}`;
+
+        // Existing stats fields are preserved. Index metadata is optional until
+        // the backend exposes it through /api/stats as stats.index.
+        const index = stats.index || {};
+        const setText = (id, value, fallback = "Not reported") => {
+          document.querySelector(id).textContent =
+            value === undefined || value === null || value === "" ? fallback : String(value);
+        };
+        setText("#index-table", stats.table);
+        setText("#index-rows", Number(stats.rows).toLocaleString());
+        setText("#index-dimensions", stats.dimensions);
+        setText("#index-type", index.type || index.index_type, "Not reported by API");
+        setText("#index-metric", index.metric, "Not reported");
+        setText("#index-partitions", index.num_partitions);
+        setText("#index-probes", index.nprobes);
+        setText("#index-column", index.vector_column);
+
+        const indexReported = Boolean(index.type || index.index_type);
+        document.querySelector("#index-state").textContent = indexReported
+          ? "METADATA REPORTED"
+          : "METADATA NOT EXPOSED";
+        document.querySelector("#index-note").textContent = indexReported
+          ? "Index details are supplied by the backend. Confirm the reported index type and parameters against the actual LanceDB table configuration."
+          : "The API has not reported vector-index configuration. A loaded LanceDB table does not automatically mean an ANN index (such as IVF_FLAT) exists. The current semantic search may be using exact vector search.";
+
+        for (const category of stats.categories) {
+          const option = document.createElement("option");
+          option.value = category.name;
+          option.textContent = `${category.name} (${category.count.toLocaleString()})`;
+          categorySelect.append(option);
+        }
+      } catch (error) {
+        document.querySelector("#status-label").textContent = "Index offline";
+        metaNode.textContent = "INDEX UNAVAILABLE";
+        showMessage(error.message || "The search service is unavailable.");
+      }
+    }
+    loadStats();
+  </script>
+</body>
+</html>

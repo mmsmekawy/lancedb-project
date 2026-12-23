@@ -40,6 +40,7 @@ def main():
     results = (
         table.search(query_vector)
         .distance_type("cosine")
+        .bypass_vector_index()
         .limit(5)
         .to_list()
     )

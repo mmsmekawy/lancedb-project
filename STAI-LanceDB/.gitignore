@@ -22,6 +22,8 @@ hf-cache/
 # Generated datasets and LanceDB storage
 data/raw/
 data/lancedb/
+data/ingestion_metrics.json
+data/benchmark_report.md
 
 # Logs
 *.log
