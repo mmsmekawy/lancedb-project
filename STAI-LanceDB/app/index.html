@@ -3,397 +3,730 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f4ef">
-  <title>Fieldnotes | LanceDB Search</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#0a1117">
+  <title>STAI — Intelligent Article Search</title>
   <style>
     :root {
-      color-scheme: light;
-      --paper: #f4f4ef;
-      --ink: #1c2927;
-      --muted: #71807a;
-      --line: #dce1d9;
-      --green: #1e6b58;
-      --mint: #dcebe1;
-      --orange: #e8794f;
-      --mono: "DM Mono", Consolas, monospace;
-      --sans: "Manrope", "Segoe UI", sans-serif;
+      color-scheme: dark;
+      --bg: #0a1117;
+      --panel: #101a22;
+      --panel-raised: #14212a;
+      --line: #24343e;
+      --ink: #e8f0f2;
+      --muted: #91a4ad;
+      --faint: #627780;
+      --mint: #72e0bc;
+      --blue: #83b9ff;
+      --amber: #e9bd73;
+      --red: #ff8585;
+      --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      --sans: Inter, "Segoe UI", system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
+      min-width: 320px;
       min-height: 100vh;
       color: var(--ink);
-      background-color: var(--paper);
-      background-image: radial-gradient(#cfd7ce 0.65px, transparent 0.65px);
-      background-size: 15px 15px;
+      background:
+        radial-gradient(ellipse at 82% -15%, #14342f 0, transparent 38rem),
+        radial-gradient(ellipse at 0% 40%, #142331 0, transparent 34rem),
+        var(--bg);
       font-family: var(--sans);
     }
     button, input, select { font: inherit; }
-    .shell { max-width: 1160px; margin: 0 auto; padding: 28px 36px 64px; }
-    .topbar { display: flex; align-items: center; justify-content: space-between; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-    .brand { display: flex; align-items: center; gap: 11px; font-size: 14px; font-weight: 800; letter-spacing: 0; }
-    .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; color: white; background: var(--green); border-radius: 9px 9px 9px 3px; }
-    .brand-mark svg { width: 18px; height: 18px; }
-    .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 11px var(--mono); text-transform: uppercase; }
-    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #d3934c; }
-    .status.ready .status-dot { background: #45a57c; box-shadow: 0 0 0 3px #45a57c20; }
-    .intro { padding: 52px 0 32px; animation: arrive 500ms ease-out both; }
-    .eyebrow { color: var(--green); font: 11px var(--mono); letter-spacing: 0; text-transform: uppercase; }
-    h1 { margin: 10px 0 9px; font-size: 46px; line-height: 1.12; letter-spacing: 0; }
-    .intro p { max-width: 570px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
-    .search-panel { padding: 18px; border: 1px solid #d5ddd4; border-radius: 8px; background: #fffefa; box-shadow: 0 10px 32px #263e3510; animation: arrive 550ms 70ms ease-out both; }
-    .search-row { display: flex; gap: 10px; }
-    .query-wrap { position: relative; flex: 1; }
-    .query-wrap svg { position: absolute; top: 50%; left: 15px; width: 18px; height: 18px; color: #788780; transform: translateY(-50%); pointer-events: none; }
-    #query { width: 100%; height: 50px; padding: 0 16px 0 44px; border: 1px solid var(--line); border-radius: 5px; outline: none; color: var(--ink); background: white; font-size: 14px; }
-    #query:focus, #category:focus, #search-mode:focus { border-color: var(--green); box-shadow: 0 0 0 3px #1e6b581c; }
-    .select-wrap { position: relative; }
-    #category, #search-mode { width: 150px; height: 50px; padding: 0 30px 0 12px; border: 1px solid var(--line); border-radius: 5px; outline: none; color: var(--ink); background: white; font-size: 12px; }
-    .submit { display: inline-flex; height: 50px; align-items: center; justify-content: center; gap: 9px; padding: 0 19px; border: 0; border-radius: 5px; color: white; background: var(--green); cursor: pointer; font-size: 13px; font-weight: 700; transition: background 150ms ease, transform 150ms ease; }
-    .submit:hover { background: #174f42; transform: translateY(-1px); }
-    .submit:disabled { opacity: .65; cursor: wait; transform: none; }
-    .submit svg { width: 16px; height: 16px; }
-    .suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; color: var(--muted); font: 10px var(--mono); }
-    .suggestions button { padding: 6px 9px; border: 1px solid #e1e6de; border-radius: 4px; color: #4d6158; background: #f7f8f3; cursor: pointer; font: 10px var(--mono); }
-    .suggestions button:hover { border-color: #9ab8a7; background: var(--mint); }
-    .overview { display: flex; gap: 30px; align-items: center; margin: 27px 0 19px; }
-    .stat { display: flex; align-items: baseline; gap: 8px; }
-    .stat strong { font: 19px var(--mono); }
-    .stat span { color: var(--muted); font-size: 11px; }
-    .stat-divider { width: 1px; height: 24px; background: var(--line); }
-    .index-panel { margin: 18px 0 24px; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: #fffefa; }
-    .index-panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
-    .index-panel h2 { margin: 0; font-size: 13px; font-weight: 800; }
-    .index-panel-head span { color: var(--muted); font: 10px var(--mono); }
-    .index-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-    .index-item { min-width: 0; padding: 12px; border: 1px solid #e8ebe4; border-radius: 5px; background: #fafbf7; }
-    .index-item span { display: block; margin-bottom: 7px; color: var(--muted); font: 9px var(--mono); text-transform: uppercase; }
-    .index-item strong { display: block; overflow-wrap: anywhere; font: 12px var(--mono); }
-    .index-note { margin: 13px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
-    .section-heading { display: flex; align-items: baseline; justify-content: space-between; padding: 15px 0 10px; border-top: 1px solid var(--line); }
-    .section-heading h2 { margin: 0; font-size: 13px; font-weight: 800; }
-    #result-meta { color: var(--muted); font: 10px var(--mono); }
-    #results { display: grid; gap: 9px; }
-    .result { display: grid; grid-template-columns: 39px minmax(0, 1fr) 92px; gap: 14px; align-items: start; padding: 17px 18px; border: 1px solid var(--line); border-radius: 6px; background: #fffefa; animation: arrive 350ms ease-out both; }
-    .result-number { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 50%; color: var(--green); background: var(--mint); font: 11px var(--mono); }
-    .result-copy { min-width: 0; }
-    .category-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 7px; color: var(--green); font: 10px var(--mono); text-transform: uppercase; }
-    .category-tag::before { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); content: ""; }
-    .result-copy p { margin: 0; color: #3b4b46; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
-    .distance { padding-top: 2px; text-align: right; }
-    .distance strong { display: block; font: 13px var(--mono); }
-    .distance span { color: var(--muted); font: 9px var(--mono); text-transform: uppercase; }
-    .answer { margin-bottom: 9px; padding: 18px; border: 1px solid #b8d2c2; border-radius: 6px; background: #edf5ee; }
-    .answer strong { display: block; margin-bottom: 8px; color: var(--green); font-size: 12px; }
-    .answer p { margin: 0; color: #3b4b46; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
-    .source-id { display: block; margin-top: 8px; color: var(--muted); font: 9px var(--mono); overflow-wrap: anywhere; }
-    .message { padding: 32px 18px; border: 1px dashed #cbd4ca; border-radius: 6px; color: var(--muted); background: #fffefa9c; text-align: center; font-size: 13px; }
-    .footer { display: flex; justify-content: space-between; margin-top: 28px; color: var(--muted); font: 10px var(--mono); }
-    @keyframes arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
-    @media (max-width: 680px) {
-      .shell { padding: 19px 17px 42px; }
-      .intro { padding: 37px 0 24px; }
-      h1 { font-size: 34px; }
-      .search-panel { padding: 12px; }
-      .search-row { flex-wrap: wrap; }
-      .query-wrap { flex-basis: 100%; }
-      #category, #search-mode { width: 100%; }
-      .select-wrap { flex: 1; }
-      .submit { min-width: 108px; }
-      .overview { gap: 15px; }
-      .index-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .index-panel { padding: 13px; }
-      .stat { display: grid; gap: 3px; }
-      .stat strong { font-size: 16px; }
-      .result { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 14px 12px; }
-      .distance { grid-column: 2; display: flex; align-items: baseline; gap: 6px; text-align: left; }
-      .distance span { font-size: 8px; }
-      .footer { gap: 14px; font-size: 9px; }
+    button { color: inherit; }
+    a { color: var(--mint); }
+    .shell { max-width: 1440px; margin: auto; padding: 0 42px 72px; }
+    .topbar {
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-bottom: 1px solid #ffffff12;
     }
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border: 1px solid #72e0bc55;
+      border-radius: 12px;
+      color: var(--mint);
+      background: linear-gradient(145deg, #72e0bc20, #83b9ff12);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -.08em;
+    }
+    .brand-name { font-size: 15px; font-weight: 800; letter-spacing: .13em; }
+    .brand-sub { margin-top: 3px; color: var(--muted); font: 9px var(--mono); letter-spacing: .12em; }
+    .header-meta { display: flex; align-items: center; gap: 24px; }
+    .model-chip { color: var(--muted); font: 10px var(--mono); }
+    .model-chip strong { display: block; margin-top: 5px; color: var(--ink); font-weight: 500; }
+    .system-status { display: flex; align-items: center; gap: 9px; color: var(--muted); font: 10px var(--mono); text-transform: uppercase; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+    .system-status.ready .status-dot { background: var(--mint); box-shadow: 0 0 12px #72e0bc66; }
+    .system-status.offline .status-dot { background: var(--red); }
+    .intro { padding: 58px 0 30px; }
+    .eyebrow, .section-kicker { color: var(--mint); font: 10px var(--mono); letter-spacing: .13em; text-transform: uppercase; }
+    h1 { max-width: 760px; margin: 15px 0 12px; font-size: clamp(36px, 5vw, 58px); line-height: 1.07; letter-spacing: -.055em; }
+    h1 span { color: var(--mint); }
+    .intro-copy { max-width: 710px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.75; }
+    .query-panel, .panel, .architecture {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(145deg, #122029ed, #0f1820f5);
+      box-shadow: 0 18px 48px #0000001c;
+    }
+    .query-panel { padding: 20px; }
+    .query-label { display: block; margin-bottom: 11px; color: #c0cdd1; font-size: 11px; font-weight: 700; }
+    .query-row { display: flex; gap: 10px; }
+    #query {
+      flex: 1;
+      min-width: 0;
+      height: 54px;
+      padding: 0 17px;
+      border: 1px solid #344752;
+      border-radius: 9px;
+      outline: 0;
+      color: var(--ink);
+      background: #0b141a;
+      font-size: 14px;
+      transition: border-color .16s ease, box-shadow .16s ease;
+    }
+    #query::placeholder { color: #647781; }
+    #query:focus, #search-mode:focus { border-color: var(--mint); box-shadow: 0 0 0 3px #72e0bc20; }
+    #search-mode {
+      width: 176px;
+      padding: 0 12px;
+      border: 1px solid #344752;
+      border-radius: 9px;
+      outline: 0;
+      color: var(--ink);
+      background: #0b141a;
+      font-size: 11px;
+    }
+    .primary, .secondary {
+      min-height: 48px;
+      padding: 0 17px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 750;
+      transition: transform .16s ease, border-color .16s ease, background .16s ease;
+    }
+    .primary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; border: 1px solid #72e0bc; color: #06120f; background: var(--mint); }
+    .primary:hover:not(:disabled) { transform: translateY(-1px); background: #91efcf; }
+    .primary:disabled { cursor: wait; opacity: .7; }
+    .secondary { border: 1px solid #344752; color: var(--muted); background: transparent; }
+    .secondary:hover { border-color: #667d87; color: var(--ink); }
+    .query-options { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 14px; }
+    .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .examples-label { margin-right: 3px; color: var(--faint); font: 9px var(--mono); letter-spacing: .1em; }
+    .example {
+      padding: 6px 9px;
+      border: 1px solid #2a3c46;
+      border-radius: 999px;
+      color: #b7c8ce;
+      background: #111d25;
+      cursor: pointer;
+      font-size: 10px;
+    }
+    .example:hover { border-color: #72e0bc66; color: var(--mint); }
+    .overview { display: flex; flex-wrap: wrap; gap: 11px; margin: 18px 0 28px; }
+    .stat {
+      display: flex;
+      min-height: 41px;
+      align-items: center;
+      gap: 9px;
+      padding: 0 12px;
+      border: 1px solid #20313a;
+      border-radius: 8px;
+      background: #0d171d99;
+    }
+    .stat strong { font: 12px var(--mono); color: var(--ink); }
+    .stat span { color: var(--muted); font-size: 10px; }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(370px, .95fr); gap: 17px; align-items: start; }
+    .column { display: grid; gap: 17px; min-width: 0; }
+    .panel { padding: 19px; min-width: 0; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 17px; }
+    .panel-head h2, .architecture h2 { margin: 5px 0 0; font-size: 15px; letter-spacing: -.02em; }
+    .panel-caption { margin: 5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .subtle-action { padding: 5px 0; border: 0; color: var(--muted); background: none; cursor: pointer; font-size: 10px; }
+    .subtle-action:hover { color: var(--mint); }
+    .pipeline-list { display: grid; }
+    .stage {
+      display: grid;
+      grid-template-columns: 31px minmax(0, 1fr) auto;
+      gap: 11px;
+      align-items: start;
+      padding: 13px 0;
+      border-top: 1px solid #20313a;
+    }
+    .stage:first-child { border-top: 0; }
+    .stage-number {
+      display: grid;
+      width: 26px;
+      height: 26px;
+      place-items: center;
+      border: 1px solid #30434d;
+      border-radius: 8px;
+      color: var(--faint);
+      background: #0c151b;
+      font: 9px var(--mono);
+    }
+    .stage.running .stage-number { border-color: #72e0bc88; color: var(--mint); animation: pulse 1.6s ease-in-out infinite; }
+    .stage.completed .stage-number { border-color: #72e0bc55; color: var(--mint); background: #72e0bc13; }
+    .stage.failed .stage-number { border-color: #ff858566; color: var(--red); background: #ff858512; }
+    .stage-title { margin: 1px 0 4px; font-size: 11px; font-weight: 720; }
+    .stage-detail { color: var(--muted); font-size: 10px; line-height: 1.55; }
+    .stage-metric { margin-top: 5px; color: #9db1ba; font: 9px var(--mono); line-height: 1.6; }
+    .stage-state { padding-top: 3px; color: var(--faint); font: 8px var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+    .stage.running .stage-state { color: var(--amber); }
+    .stage.completed .stage-state { color: var(--mint); }
+    .stage.failed .stage-state { color: var(--red); }
+    .pipeline-hint { margin: 11px 0 0; padding: 10px 11px; border: 1px solid #233640; border-radius: 8px; color: var(--muted); background: #0c161d; font-size: 10px; line-height: 1.6; }
+    .answer-box { min-height: 125px; color: #d7e3e6; font-size: 12px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .answer-placeholder, .empty-state, .error-state { padding: 24px 12px; color: var(--muted); text-align: center; font-size: 11px; line-height: 1.7; }
+    .error-state { border: 1px solid #733d43; border-radius: 9px; color: #ffb1b1; background: #371c22; text-align: left; }
+    .answer-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 15px; padding-top: 12px; border-top: 1px solid #253740; color: var(--faint); font: 9px var(--mono); }
+    .citation { display: inline; padding: 0 3px; border-radius: 4px; color: var(--mint); background: #72e0bc17; text-decoration: none; }
+    .citation:hover { background: #72e0bc33; text-decoration: underline; }
+    .documents { display: grid; gap: 8px; }
+    .doc-card { border: 1px solid #253741; border-radius: 9px; background: #0d171e; scroll-margin-top: 18px; }
+    .doc-card[open] { border-color: #344a55; }
+    .doc-summary { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px; cursor: pointer; list-style: none; }
+    .doc-summary::-webkit-details-marker { display: none; }
+    .doc-rank { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 7px; color: var(--mint); background: #72e0bc17; font: 9px var(--mono); }
+    .doc-title { overflow: hidden; color: var(--ink); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .doc-id { margin-top: 4px; color: var(--faint); font: 8px var(--mono); }
+    .doc-category { padding: 5px 7px; border: 1px solid #30414a; border-radius: 99px; color: #b9c9ce; font: 8px var(--mono); text-transform: uppercase; }
+    .doc-body { padding: 0 13px 13px 48px; }
+    .doc-text { margin: 0; color: #aebfc5; font-size: 10px; line-height: 1.7; }
+    .doc-metrics { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .doc-metrics span { padding: 5px 7px; border: 1px solid #253741; border-radius: 5px; color: #91a7af; font: 8px var(--mono); }
+    .performance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .performance-item { padding: 11px; border: 1px solid #253741; border-radius: 8px; background: #0d171e; }
+    .performance-item span { display: block; margin-bottom: 7px; color: var(--faint); font: 8px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .performance-item strong { display: block; overflow-wrap: anywhere; color: #dce7e9; font: 10px var(--mono); }
+    .architecture { margin-top: 18px; padding: 21px; }
+    .architecture-top { display: flex; justify-content: space-between; gap: 18px; align-items: end; }
+    .architecture-top p { max-width: 545px; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
+    .flow { display: flex; align-items: stretch; gap: 7px; margin-top: 19px; overflow-x: auto; padding-bottom: 4px; }
+    .flow-step { flex: 1 0 105px; padding: 11px 10px; border: 1px solid #293d47; border-radius: 8px; background: #0c171d; }
+    .flow-step strong { display: block; color: #dce8e9; font-size: 9px; }
+    .flow-step span { display: block; margin-top: 5px; color: var(--faint); font-size: 8px; line-height: 1.45; }
+    .flow-arrow { align-self: center; color: #54706f; font: 13px var(--mono); }
+    .footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; color: var(--faint); font: 8px var(--mono); letter-spacing: .08em; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 4px #72e0bc12; } }
+    @media (max-width: 980px) {
+      .shell { padding-right: 24px; padding-left: 24px; }
+      .content-grid { grid-template-columns: minmax(0, 1fr); }
+      .column-right { grid-template-columns: minmax(0, 1fr) minmax(260px, .8fr); align-items: start; }
+    }
+    @media (max-width: 680px) {
+      .shell { padding: 0 15px 42px; }
+      .topbar { min-height: 68px; }
+      .header-meta { gap: 12px; }
+      .model-chip { display: none; }
+      .intro { padding: 40px 0 23px; }
+      h1 { font-size: 39px; }
+      .intro-copy { font-size: 12px; }
+      .query-panel, .panel, .architecture { padding: 15px; border-radius: 11px; }
+      .query-row { flex-wrap: wrap; }
+      #query { flex-basis: 100%; }
+      #search-mode { flex: 1; width: auto; }
+      .primary { flex: 1; }
+      .query-options { align-items: flex-start; flex-direction: column; }
+      .column-right { grid-template-columns: minmax(0, 1fr); }
+      .stage { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; }
+      .architecture-top { align-items: flex-start; flex-direction: column; }
+      .footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
   <main class="shell">
     <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 18V6h3l4 6 4-6h3v12h-3v-7l-4 5-4-5v7H5Z" fill="currentColor"/></svg></span>
-        <span>FIELDNOTES <span style="color:#7a8981;font-weight:500">/ VECTOR INDEX</span></span>
+      <a class="brand" href="#" aria-label="STAI home" style="color:inherit;text-decoration:none">
+        <span class="brand-mark" aria-hidden="true">ST</span>
+        <span><span class="brand-name">STAI</span><span class="brand-sub">INTELLIGENT ARTICLE SEARCH</span></span>
+      </a>
+      <div class="header-meta">
+        <div class="model-chip">EMBEDDING<strong id="embedding-model">Loading model…</strong></div>
+        <div class="model-chip">LANGUAGE MODEL<strong id="llm-model">Loading model…</strong></div>
+        <div id="system-status" class="system-status"><span class="status-dot"></span><span id="status-label">Connecting</span></div>
       </div>
-      <div id="status" class="status"><span class="status-dot"></span><span id="status-label">Connecting</span></div>
     </header>
 
     <section class="intro">
-      <div class="eyebrow">AG News collection · Semantic retrieval</div>
-      <h1>Find the signal<br>in the news.</h1>
-      <p>Explore articles by meaning, not just matching words. Search the collection and narrow results by section.</p>
+      <div class="eyebrow">Research discovery · Hybrid retrieval · Grounded answers</div>
+      <h1>Find the signal.<br><span>Follow the evidence.</span></h1>
+      <p class="intro-copy">Ask a question across the AG News collection. STAI searches article meaning and exact terms, combines both ranked lists, then streams a cited answer from the local language model.</p>
     </section>
 
-    <form id="search-form" class="search-panel">
-      <div class="search-row">
-        <label class="query-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
-          <input id="query" name="q" type="search" minlength="2" maxlength="500" placeholder="Try: electric cars changing the auto industry" autocomplete="off" required>
-        </label>
-        <label class="select-wrap">
-          <select id="category" aria-label="Filter by category">
-            <option value="">All sections</option>
-          </select>
-        </label>
-        <label class="select-wrap">
-          <select id="search-mode" aria-label="Search method">
-            <option value="vector">Exact semantic</option>
-            <option value="ann">ANN vector</option>
-            <option value="fts">Full-text (BM25)</option>
-            <option value="hybrid">Hybrid (RRF)</option>
-            <option value="rag">Ask local LLM</option>
-          </select>
-        </label>
-        <button id="submit" class="submit" type="submit"><span>Search</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+    <form id="search-form" class="query-panel">
+      <label class="query-label" for="query">Search the article collection</label>
+      <div class="query-row">
+        <input id="query" name="q" type="search" minlength="2" maxlength="500" placeholder="e.g. How are technology companies investing in AI?" autocomplete="off" required>
+        <select id="search-mode" aria-label="Search method">
+          <option value="rag">RAG answer · stream tokens</option>
+          <option value="hybrid">Hybrid retrieval · RRF</option>
+          <option value="vector">Exact vector search</option>
+          <option value="ann">ANN vector search</option>
+          <option value="fts">Full-text search · BM25</option>
+        </select>
+        <button id="submit" class="primary" type="submit"><span id="submit-label">Run search</span><span aria-hidden="true">↗</span></button>
+        <button id="reset" class="secondary" type="button">Reset</button>
       </div>
-      <div class="suggestions"><span>EXPLORE</span>
-        <button type="button" data-query="artificial intelligence in business">AI &amp; business</button>
-        <button type="button" data-query="championship match and player performance">Sports</button>
-        <button type="button" data-query="international diplomacy and conflict">World affairs</button>
+      <div class="query-options">
+        <div class="examples"><span class="examples-label">TRY A QUESTION</span>
+          <button type="button" class="example" data-query="What are technology companies doing with artificial intelligence?">AI &amp; technology</button>
+          <button type="button" class="example" data-query="How are athletes and teams preparing for major competitions?">Sports &amp; competition</button>
+          <button type="button" class="example" data-query="What are the latest developments in international politics?">World affairs</button>
+        </div>
+        <span class="panel-caption">Choose RAG for the live, step-by-step pipeline.</span>
       </div>
     </form>
 
     <section class="overview" aria-label="Dataset overview">
-      <div class="stat"><strong id="row-count">--</strong><span>articles indexed</span></div>
-      <span class="stat-divider" aria-hidden="true"></span>
-      <div class="stat"><strong id="category-count">--</strong><span>sections</span></div>
-      <span class="stat-divider" aria-hidden="true"></span>
-      <div class="stat"><strong id="dimensions">--</strong><span>vector dimensions</span></div>
+      <div class="stat"><strong id="row-count">—</strong><span>articles indexed</span></div>
+      <div class="stat"><strong id="category-count">—</strong><span>categories</span></div>
+      <div class="stat"><strong id="dimensions">—</strong><span>embedding dimensions</span></div>
+      <div class="stat"><strong id="table-name">—</strong><span>LanceDB table</span></div>
     </section>
 
-    <section class="index-panel" aria-labelledby="index-details-title">
-      <div class="index-panel-head">
-        <h2 id="index-details-title">Storage &amp; vector index</h2>
-        <span id="index-state">LOADING METADATA</span>
-      </div>
-      <div class="index-grid">
-        <div class="index-item"><span>Table</span><strong id="index-table">--</strong></div>
-        <div class="index-item"><span>Search index</span><strong id="index-type">Not reported</strong></div>
-        <div class="index-item"><span>Distance metric</span><strong id="index-metric">--</strong></div>
-        <div class="index-item"><span>Partitions</span><strong id="index-partitions">--</strong></div>
-        <div class="index-item"><span>Probes</span><strong id="index-probes">--</strong></div>
-        <div class="index-item"><span>Indexed column</span><strong id="index-column">--</strong></div>
-        <div class="index-item"><span>Vector dimensions</span><strong id="index-dimensions">--</strong></div>
-        <div class="index-item"><span>Stored rows</span><strong id="index-rows">--</strong></div>
-      </div>
-      <p class="index-note" id="index-note">The API has not reported vector-index configuration. A loaded LanceDB table does not automatically mean an ANN index (such as IVF_FLAT) exists.</p>
-    </section>
+    <div class="content-grid">
+      <div class="column">
+        <section class="panel" aria-labelledby="pipeline-title">
+          <div class="panel-head">
+            <div><div class="section-kicker">Live execution</div><h2 id="pipeline-title">RAG pipeline</h2><p class="panel-caption">Each state and timing comes from a completed backend operation.</p></div>
+            <button id="clear-pipeline" class="subtle-action" type="button">Clear run</button>
+          </div>
+          <div id="pipeline" class="pipeline-list" aria-live="polite"></div>
+          <p id="pipeline-hint" class="pipeline-hint">Run a RAG search to watch the actual retrieval and generation stages. Timings appear only after each operation finishes.</p>
+        </section>
 
-    <section aria-labelledby="results-title">
-      <div class="section-heading"><h2 id="results-title">Search results</h2><span id="result-meta">READY WHEN YOU ARE</span></div>
-      <div id="results" aria-live="polite"><div class="message">Search for a topic to explore the collection.</div></div>
+        <section class="panel" aria-labelledby="documents-title">
+          <div class="panel-head">
+            <div><div class="section-kicker">Retrieved evidence</div><h2 id="documents-title">Source articles</h2><p id="documents-caption" class="panel-caption">Ranked results with the signals that contributed to retrieval.</p></div>
+            <span id="document-count" class="section-kicker">0 ARTICLES</span>
+          </div>
+          <div id="documents" class="documents"><div class="empty-state">Retrieved documents will appear here when the search runs.</div></div>
+        </section>
+      </div>
+
+      <div class="column column-right">
+        <section class="panel" aria-labelledby="answer-title">
+          <div class="panel-head">
+            <div><div class="section-kicker">Grounded response</div><h2 id="answer-title">Answer &amp; citations</h2><p class="panel-caption">Numbered references point directly to the retrieved records below.</p></div>
+          </div>
+          <div id="answer" class="answer-box" aria-live="polite"><div class="answer-placeholder">Your generated answer will appear here progressively. RAG responses are grounded in the displayed articles.</div></div>
+          <div class="answer-footer"><span id="answer-model">MODEL · —</span><span id="answer-time">GENERATION · —</span></div>
+        </section>
+
+        <section class="panel" aria-labelledby="performance-title">
+          <div class="panel-head">
+            <div><div class="section-kicker">Measured run</div><h2 id="performance-title">Performance summary</h2></div>
+          </div>
+          <div class="performance-grid">
+            <div class="performance-item"><span>Total time</span><strong id="perf-total">—</strong></div>
+            <div class="performance-item"><span>Retrieved</span><strong id="perf-count">—</strong></div>
+            <div class="performance-item"><span>Embedding model</span><strong id="perf-embedding">—</strong></div>
+            <div class="performance-item"><span>LLM model</span><strong id="perf-llm">—</strong></div>
+            <div class="performance-item"><span>Retrieval method</span><strong id="perf-method">—</strong></div>
+            <div class="performance-item"><span>Generation time</span><strong id="perf-generation">—</strong></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="architecture" aria-labelledby="architecture-title">
+      <div class="architecture-top">
+        <div><div class="section-kicker">Under the hood</div><h2 id="architecture-title">A research question, grounded in your data</h2></div>
+        <p>Retrieval-augmented generation (RAG) first finds relevant passages in a trusted collection. The language model then uses those passages as context and cites them, making it easier to inspect the evidence behind an answer.</p>
+      </div>
+      <div class="flow" aria-label="System architecture flow">
+        <div class="flow-step"><strong>Question</strong><span>Your natural-language query</span></div><span class="flow-arrow">→</span>
+        <div class="flow-step"><strong>Embeddings</strong><span>384-d meaning vector</span></div><span class="flow-arrow">→</span>
+        <div class="flow-step"><strong>Vector + FTS</strong><span>LanceDB KNN and BM25</span></div><span class="flow-arrow">→</span>
+        <div class="flow-step"><strong>RRF fusion</strong><span>Merge ranks, not raw scores</span></div><span class="flow-arrow">→</span>
+        <div class="flow-step"><strong>Context</strong><span>Ranked, numbered articles</span></div><span class="flow-arrow">→</span>
+        <div class="flow-step"><strong>Qwen</strong><span>Local Ollama generation</span></div><span class="flow-arrow">→</span>
+        <div class="flow-step"><strong>Cited answer</strong><span>References link to evidence</span></div>
+      </div>
     </section>
-    <footer class="footer"><span>LANCEDB · COSINE DISTANCE</span><span id="table-name">LOCAL VECTOR SEARCH</span></footer>
+    <footer class="footer"><span>STAI · LANCEDB · LOCAL INFERENCE</span><span id="footer-status">API status is checked on load</span></footer>
   </main>
+
   <script>
     const form = document.querySelector("#search-form");
     const queryInput = document.querySelector("#query");
-    const categorySelect = document.querySelector("#category");
-    const searchModeSelect = document.querySelector("#search-mode");
-    const resultsNode = document.querySelector("#results");
+    const modeSelect = document.querySelector("#search-mode");
     const submitButton = document.querySelector("#submit");
-    const metaNode = document.querySelector("#result-meta");
+    const answerNode = document.querySelector("#answer");
+    const documentsNode = document.querySelector("#documents");
+    const pipelineNode = document.querySelector("#pipeline");
+    const stageDefinitions = [
+      ["query", "Query Processing", "Validate the query and search settings."],
+      ["embedding", "Embedding Generation", "all-MiniLM-L6-v2 · 384 dimensions."],
+      ["vector", "Vector Search", "LanceDB KNN finds semantically similar articles."],
+      ["fts", "Full-Text Search", "BM25 ranks exact keyword matches."],
+      ["fusion", "Hybrid Fusion", "Reciprocal Rank Fusion combines the rankings."],
+      ["context", "Context Assembly", "Ranked article text is prepared for the model."],
+      ["generation", "LLM Generation", "Ollama · qwen2.5:7b streams answer tokens."],
+      ["citations", "Answer & Citation Rendering", "Numbered references map to retrieved articles."]
+    ];
+    let activeController = null;
+    let retrievedResults = [];
+    let citationSources = [];
+    let streamedAnswer = "";
+    let runId = 0;
 
-    function showMessage(message) {
-      resultsNode.replaceChildren();
-      const node = document.createElement("div");
-      node.className = "message";
-      node.textContent = message;
-      resultsNode.append(node);
+    function formatMs(value) {
+      return Number.isFinite(Number(value)) ? `${Number(value).toFixed(2)} ms` : "—";
     }
 
-    function renderResults(data) {
-      resultsNode.replaceChildren();
-      if (data.answer) {
-        const answer = document.createElement("section");
-        answer.className = "answer";
-        const heading = document.createElement("strong");
-        heading.textContent = `GENERATED ANSWER · ${data.model}`;
-        const text = document.createElement("p");
-        text.textContent = data.answer;
-        answer.append(heading, text);
-        resultsNode.append(answer);
-      }
-      if (!data.results.length) {
-        if (!data.answer) {
-          showMessage("No matching articles in this section. Try a broader topic.");
-        }
-        return;
-      }
-      for (const [index, result] of data.results.entries()) {
-        const article = document.createElement("article");
-        article.className = "result";
-        article.style.animationDelay = `${Math.min(index * 45, 270)}ms`;
+    function resetPipeline() {
+      pipelineNode.replaceChildren();
+      for (const [index, [key, title, explanation]] of stageDefinitions.entries()) {
+        const row = document.createElement("div");
+        row.className = "stage pending";
+        row.id = `stage-${key}`;
         const number = document.createElement("span");
-        number.className = "result-number";
+        number.className = "stage-number";
         number.textContent = String(index + 1).padStart(2, "0");
         const copy = document.createElement("div");
-        copy.className = "result-copy";
-        const category = document.createElement("div");
-        category.className = "category-tag";
-        category.textContent = data.method === "rag"
-          ? `Source [${index + 1}] · ${result.category}`
-          : result.category;
-        const text = document.createElement("p");
-        text.textContent = result.text;
-        copy.append(category, text);
-        if (data.method === "rag" && result.article_id) {
-          const articleId = document.createElement("span");
-          articleId.className = "source-id";
-          articleId.textContent = `Article ID: ${result.article_id}`;
-          copy.append(articleId);
-        }
-        const distance = document.createElement("div");
-        distance.className = "distance";
-        const score = document.createElement("strong");
-        const label = document.createElement("span");
-        if (data.method === "full_text_search" || data.ranking === "BM25") {
-          score.textContent = Number(result.score).toFixed(4);
-          label.textContent = "BM25 score";
-        } else if (
-          data.method === "hybrid_search"
-          || data.method === "rag"
-          || data.ranking === "Reciprocal Rank Fusion"
-        ) {
-          score.textContent = Number(result.rrf_score).toFixed(4);
-          label.textContent = "RRF score";
-        } else {
-          score.textContent = Number(result.distance).toFixed(4);
-          label.textContent = "cosine distance";
-        }
-        distance.append(score, label);
-        article.append(number, copy, distance);
-        resultsNode.append(article);
+        const heading = document.createElement("div");
+        heading.className = "stage-title";
+        heading.textContent = title;
+        const detail = document.createElement("div");
+        detail.className = "stage-detail";
+        detail.textContent = explanation;
+        const metric = document.createElement("div");
+        metric.className = "stage-metric";
+        const state = document.createElement("span");
+        state.className = "stage-state";
+        state.textContent = "Pending";
+        copy.append(heading, detail, metric);
+        row.append(number, copy, state);
+        pipelineNode.append(row);
       }
     }
 
-    async function search() {
+    function updateStage(data) {
+      const row = document.querySelector(`#stage-${data.stage}`);
+      if (!row) return;
+      row.className = `stage ${data.status}`;
+      row.querySelector(".stage-state").textContent = data.status;
+      if (data.explanation) row.querySelector(".stage-detail").textContent = data.explanation;
+      const metrics = [];
+      if (data.elapsed_ms !== undefined) metrics.push(formatMs(data.elapsed_ms));
+      if (data.model) metrics.push(data.model);
+      if (data.dimensions !== undefined) metrics.push(`${data.dimensions} dimensions`);
+      if (data.result_count !== undefined) metrics.push(`${data.result_count} candidates`);
+      if (data.context_articles !== undefined) metrics.push(`${data.context_articles} context articles`);
+      if (data.reference_count !== undefined) metrics.push(`${data.reference_count} references`);
+      if (data.ranking) metrics.push(data.ranking);
+      row.querySelector(".stage-metric").textContent = metrics.join(" · ");
+    }
+
+    function sourceId(source) {
+      return `article-${encodeURIComponent(String(source.article_id))}`;
+    }
+
+    function renderAnswer(text) {
+      answerNode.replaceChildren();
+      const sourceByReference = new Map(citationSources.map((source) => [source.reference, source]));
+      const parts = String(text).split(/(\[\d+\])/g);
+      for (const part of parts) {
+        const source = sourceByReference.get(part);
+        if (source) {
+          const link = document.createElement("a");
+          link.className = "citation";
+          link.href = `#${sourceId(source)}`;
+          link.textContent = part;
+          link.title = `Open article ${source.article_id}`;
+          answerNode.append(link);
+        } else {
+          answerNode.append(document.createTextNode(part));
+        }
+      }
+    }
+
+    function renderDocuments(results) {
+      retrievedResults = results || [];
+      documentsNode.replaceChildren();
+      document.querySelector("#document-count").textContent = `${retrievedResults.length} ARTICLES`;
+      if (!retrievedResults.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "No matching articles were returned.";
+        documentsNode.append(empty);
+        return;
+      }
+      for (const [index, result] of retrievedResults.entries()) {
+        const card = document.createElement("details");
+        card.className = "doc-card";
+        const mappedSource = citationSources.find((source) => String(source.article_id) === String(result.article_id));
+        if (mappedSource) card.id = sourceId(mappedSource);
+        const summary = document.createElement("summary");
+        summary.className = "doc-summary";
+        const rank = document.createElement("span");
+        rank.className = "doc-rank";
+        rank.textContent = String(index + 1).padStart(2, "0");
+        const title = document.createElement("div");
+        const textLabel = document.createElement("div");
+        textLabel.className = "doc-title";
+        textLabel.textContent = result.text || "Article";
+        const idLabel = document.createElement("div");
+        idLabel.className = "doc-id";
+        idLabel.textContent = `ARTICLE ID · ${result.article_id ?? "not reported"}`;
+        title.append(textLabel, idLabel);
+        const category = document.createElement("span");
+        category.className = "doc-category";
+        category.textContent = result.category || "Uncategorized";
+        summary.append(rank, title, category);
+
+        const body = document.createElement("div");
+        body.className = "doc-body";
+        const articleText = document.createElement("p");
+        articleText.className = "doc-text";
+        articleText.textContent = result.text || "";
+        const metrics = document.createElement("div");
+        metrics.className = "doc-metrics";
+        const addMetric = (label, value) => {
+          if (value === undefined || value === null || value === "") return;
+          const item = document.createElement("span");
+          item.textContent = `${label} · ${typeof value === "number" ? value.toFixed(5) : value}`;
+          metrics.append(item);
+        };
+        addMetric("Vector rank", result.vector_rank);
+        addMetric("Cosine distance", result.distance ?? result._distance);
+        addMetric("FTS rank", result.fts_rank);
+        addMetric("BM25 score", result.score ?? result._score);
+        addMetric("RRF score", result.rrf_score);
+        body.append(articleText, metrics);
+        card.append(summary, body);
+        documentsNode.append(card);
+      }
+    }
+
+    function renderPerformance(data) {
+      document.querySelector("#perf-total").textContent = formatMs(data.elapsed_ms);
+      document.querySelector("#perf-count").textContent = String((data.results || []).length);
+      document.querySelector("#perf-embedding").textContent = data.embedding_model || document.querySelector("#embedding-model").textContent;
+      document.querySelector("#perf-llm").textContent = data.model || "Not used";
+      document.querySelector("#perf-method").textContent = data.method || "—";
+      document.querySelector("#perf-generation").textContent = formatMs(data.generation_ms);
+      document.querySelector("#answer-model").textContent = `MODEL · ${data.model || "—"}`;
+      document.querySelector("#answer-time").textContent = data.generation_ms === undefined
+        ? "GENERATION · —"
+        : `GENERATION · ${formatMs(data.generation_ms)}`;
+    }
+
+    function clearRun() {
+      if (activeController) activeController.abort();
+      activeController = null;
+      runId += 1;
+      streamedAnswer = "";
+      retrievedResults = [];
+      citationSources = [];
+      resetPipeline();
+      answerNode.innerHTML = '<div class="answer-placeholder">Your generated answer will appear here progressively. RAG responses are grounded in the displayed articles.</div>';
+      documentsNode.innerHTML = '<div class="empty-state">Retrieved documents will appear here when the search runs.</div>';
+      document.querySelector("#document-count").textContent = "0 ARTICLES";
+      document.querySelector("#pipeline-hint").textContent = "Run a RAG search to watch the actual retrieval and generation stages. Timings appear only after each operation finishes.";
+      document.querySelector("#perf-total").textContent = "—";
+      document.querySelector("#perf-count").textContent = "—";
+      document.querySelector("#perf-embedding").textContent = "—";
+      document.querySelector("#perf-llm").textContent = "—";
+      document.querySelector("#perf-method").textContent = "—";
+      document.querySelector("#perf-generation").textContent = "—";
+      document.querySelector("#answer-model").textContent = "MODEL · —";
+      document.querySelector("#answer-time").textContent = "GENERATION · —";
+      document.querySelector("#footer-status").textContent = "Ready for a new search";
+      submitButton.disabled = false;
+      document.querySelector("#submit-label").textContent = "Run search";
+    }
+
+    function handleEvent(eventName, data, currentRun) {
+      if (currentRun !== runId) return;
+      if (eventName === "stage") {
+        updateStage(data);
+        return;
+      }
+      if (eventName === "retrieved") {
+        citationSources = data.sources || [];
+        renderDocuments(data.results || []);
+        return;
+      }
+      if (eventName === "token") {
+        streamedAnswer += data.text || "";
+        renderAnswer(streamedAnswer);
+        return;
+      }
+      if (eventName === "error") {
+        const failed = document.createElement("div");
+        failed.className = "error-state";
+        failed.textContent = data.detail || "The RAG request failed.";
+        answerNode.replaceChildren(failed);
+        document.querySelector("#pipeline-hint").textContent = `Run failed at ${data.stage || "an unknown stage"}. Completed stages remain visible; no later stage is marked complete.`;
+        throw new Error(data.detail || "The RAG request failed.");
+      }
+      if (eventName === "done") {
+        citationSources = data.sources || citationSources;
+        if (streamedAnswer !== data.answer) {
+          const warning = document.createElement("div");
+          warning.className = "error-state";
+          warning.textContent = "The streamed response did not match the final answer payload.";
+          answerNode.replaceChildren(warning);
+          throw new Error("Streamed tokens did not match the final answer.");
+        }
+        renderAnswer(data.answer);
+        renderDocuments(data.results || retrievedResults);
+        renderPerformance(data);
+        document.querySelector("#pipeline-hint").textContent = "Run completed. The answer text equals the concatenated Ollama tokens; each numbered reference targets its retrieved article.";
+        document.querySelector("#footer-status").textContent = `Completed · ${formatMs(data.elapsed_ms)}`;
+      }
+    }
+
+    async function runRag(q, currentRun) {
+      const response = await fetch("/api/rag/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+        body: JSON.stringify({ q, limit: 5 }),
+        signal: activeController.signal
+      });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => ({}));
+        throw new Error(problem.detail || `Search service returned HTTP ${response.status}.`);
+      }
+      if (!response.body) throw new Error("This browser does not support streamed responses.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let completed = false;
+      while (!completed) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        buffer = buffer.replace(/\r\n/g, "\n");
+        let boundary;
+        while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+          const rawEvent = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const lines = rawEvent.split("\n");
+          const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim() || "message";
+          const payloadText = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
+          if (!payloadText) continue;
+          handleEvent(eventName, JSON.parse(payloadText), currentRun);
+          if (eventName === "done") completed = true;
+        }
+        if (done) break;
+      }
+      if (!completed) throw new Error("The streaming connection ended before the RAG run completed.");
+    }
+
+    async function runSearch() {
       const q = queryInput.value.trim();
       if (q.length < 2) return;
+      clearRun();
+      const currentRun = runId;
+      activeController = new AbortController();
       submitButton.disabled = true;
-      metaNode.textContent = "SEARCHING";
-      const params = new URLSearchParams({ q, limit: "8" });
-      if (categorySelect.value) params.set("category", categorySelect.value);
-
-      const endpoints = {
-        vector: "/api/search",
-        ann: "/api/search/ann",
-        fts: "/api/search/fts",
-        hybrid: "/api/search/hybrid",
-        rag: "/api/rag"
-      };
-      const endpoint = endpoints[searchModeSelect.value];
-
-      const statusMessages = {
-        vector: "Searching with exact vector search...",
-        ann: "Searching the ANN vector index...",
-        fts: "Searching the full-text index...",
-        hybrid: "Combining semantic and keyword results...",
-        rag: "Retrieving articles and asking the local LLM..."
-      };
-      showMessage(statusMessages[searchModeSelect.value]);
-
+      document.querySelector("#submit-label").textContent = "Searching…";
+      document.querySelector("#pipeline-hint").textContent = modeSelect.value === "rag"
+        ? "Waiting for real backend stage events…"
+        : "This search mode returns retrieval results without LLM generation.";
+      document.querySelector("#footer-status").textContent = "Search in progress";
       try {
-        const response = await fetch(`${endpoint}?${params}`);
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.detail || "Search failed.");
-        renderResults(data);
-        metaNode.textContent = `${data.results.length} RESULTS · ${data.elapsed_ms} MS`;
-        document.querySelector(".footer span:first-child").textContent =
-          ({
-            vector: "LANCEDB · EXACT COSINE SEARCH",
-            ann: "LANCEDB · IVF-PQ ANN SEARCH",
-            fts: "LANCEDB · BM25 FULL-TEXT SEARCH",
-            hybrid: "LANCEDB · RRF HYBRID SEARCH",
-            rag: "LANCEDB · RETRIEVAL-AUGMENTED GENERATION"
-          })[searchModeSelect.value];
+        if (modeSelect.value === "rag") {
+          await runRag(q, currentRun);
+        } else {
+          const endpoints = {
+            vector: "/api/search",
+            ann: "/api/search/ann",
+            fts: "/api/search/fts",
+            hybrid: "/api/search/hybrid"
+          };
+          const params = new URLSearchParams({ q, limit: "8" });
+          const response = await fetch(`${endpoints[modeSelect.value]}?${params}`, { signal: activeController.signal });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || "Search failed.");
+          citationSources = [];
+          renderDocuments(data.results || []);
+          renderPerformance(data);
+          answerNode.textContent = "This retrieval mode does not call the language model. Select RAG to generate a cited answer and stream each pipeline stage.";
+          document.querySelector("#pipeline-hint").textContent = "Pipeline stages are not applicable to this retrieval-only endpoint; no progress is simulated.";
+          document.querySelector("#footer-status").textContent = `Completed · ${formatMs(data.elapsed_ms)}`;
+        }
       } catch (error) {
-        showMessage(error.message || "Could not reach the search service.");
-        metaNode.textContent = "SEARCH UNAVAILABLE";
+        if (error.name !== "AbortError" && currentRun === runId) {
+          const failed = document.createElement("div");
+          failed.className = "error-state";
+          failed.textContent = error.message || "Could not reach the search service.";
+          answerNode.replaceChildren(failed);
+          document.querySelector("#footer-status").textContent = "Search failed";
+        }
       } finally {
-        submitButton.disabled = false;
+        if (currentRun === runId) {
+          submitButton.disabled = false;
+          document.querySelector("#submit-label").textContent = "Run search";
+          activeController = null;
+        }
+      }
+    }
+
+    async function loadSystemStatus() {
+      const status = document.querySelector("#system-status");
+      try {
+        const [healthResponse, statsResponse] = await Promise.all([fetch("/api/health"), fetch("/api/stats")]);
+        const health = await healthResponse.json();
+        if (!health.ready || !statsResponse.ok) throw new Error(health.error || "Search service is not ready.");
+        const stats = await statsResponse.json();
+        status.classList.add("ready");
+        document.querySelector("#status-label").textContent = "API ready";
+        document.querySelector("#embedding-model").textContent = health.embedding_model || "all-MiniLM-L6-v2";
+        document.querySelector("#llm-model").textContent = health.llm_model || "Configured on request";
+        document.querySelector("#row-count").textContent = Number(stats.rows).toLocaleString();
+        document.querySelector("#category-count").textContent = String((stats.categories || []).length);
+        document.querySelector("#dimensions").textContent = String(stats.dimensions || health.dimensions || "—");
+        document.querySelector("#table-name").textContent = stats.table || "—";
+        document.querySelector("#perf-embedding").textContent = health.embedding_model || "—";
+        document.querySelector("#footer-status").textContent = `Connected · ${stats.table}`;
+      } catch (error) {
+        status.classList.add("offline");
+        document.querySelector("#status-label").textContent = "API unavailable";
+        document.querySelector("#footer-status").textContent = error.message || "Could not connect to API";
       }
     }
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      search();
+      runSearch();
     });
-    categorySelect.addEventListener("change", () => {
-      if (queryInput.value.trim().length >= 2) search();
+    document.querySelector("#reset").addEventListener("click", () => {
+      clearRun();
+      queryInput.value = "";
+      modeSelect.value = "rag";
+      queryInput.focus();
     });
-
-    searchModeSelect.addEventListener("change", () => {
-      if (queryInput.value.trim().length >= 2) search();
-    });
+    document.querySelector("#clear-pipeline").addEventListener("click", clearRun);
     document.querySelectorAll("[data-query]").forEach((button) => {
       button.addEventListener("click", () => {
         queryInput.value = button.dataset.query;
-        search();
+        modeSelect.value = "rag";
+        runSearch();
       });
     });
-
-    async function loadStats() {
-      const status = document.querySelector("#status");
-      try {
-        const [healthResponse, statsResponse] = await Promise.all([
-          fetch("/api/health"), fetch("/api/stats")
-        ]);
-        const health = await healthResponse.json();
-        if (!health.ready || !statsResponse.ok) throw new Error(health.error || "Index unavailable");
-        const stats = await statsResponse.json();
-        status.classList.add("ready");
-        document.querySelector("#status-label").textContent = "Index ready";
-        document.querySelector("#row-count").textContent = stats.rows.toLocaleString();
-        document.querySelector("#category-count").textContent = stats.categories.length;
-        document.querySelector("#dimensions").textContent = stats.dimensions;
-        document.querySelector("#table-name").textContent = `TABLE · ${stats.table.toUpperCase()}`;
-
-        // Existing stats fields are preserved. Index metadata is optional until
-        // the backend exposes it through /api/stats as stats.index.
-        const index = stats.index || {};
-        const setText = (id, value, fallback = "Not reported") => {
-          document.querySelector(id).textContent =
-            value === undefined || value === null || value === "" ? fallback : String(value);
-        };
-        setText("#index-table", stats.table);
-        setText("#index-rows", Number(stats.rows).toLocaleString());
-        setText("#index-dimensions", stats.dimensions);
-        setText("#index-type", index.type || index.index_type, "Not reported by API");
-        setText("#index-metric", index.metric, "Not reported");
-        setText("#index-partitions", index.num_partitions);
-        setText("#index-probes", index.nprobes);
-        setText("#index-column", index.vector_column);
-
-        const indexReported = Boolean(index.type || index.index_type);
-        document.querySelector("#index-state").textContent = indexReported
-          ? "METADATA REPORTED"
-          : "METADATA NOT EXPOSED";
-        document.querySelector("#index-note").textContent = indexReported
-          ? "Index details are supplied by the backend. Confirm the reported index type and parameters against the actual LanceDB table configuration."
-          : "The API has not reported vector-index configuration. A loaded LanceDB table does not automatically mean an ANN index (such as IVF_FLAT) exists. The current semantic search may be using exact vector search.";
-
-        for (const category of stats.categories) {
-          const option = document.createElement("option");
-          option.value = category.name;
-          option.textContent = `${category.name} (${category.count.toLocaleString()})`;
-          categorySelect.append(option);
-        }
-      } catch (error) {
-        document.querySelector("#status-label").textContent = "Index offline";
-        metaNode.textContent = "INDEX UNAVAILABLE";
-        showMessage(error.message || "The search service is unavailable.");
-      }
-    }
-    loadStats();
+    resetPipeline();
+    loadSystemStatus();
   </script>
 </body>
 </html>

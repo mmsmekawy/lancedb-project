@@ -9,7 +9,8 @@ from urllib.request import Request, urlopen
 
 import lancedb
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field
 from sentence_transformers import SentenceTransformer
 
 from app.search_utils import reciprocal_rank_fusion
@@ -122,6 +123,9 @@ def health():
         "ready": bool(runtime.get("table")),
         "table": TABLE_NAME,
         "error": runtime.get("startup_error"),
+        "embedding_model": MODEL_NAME,
+        "llm_model": OLLAMA_MODEL,
+        "dimensions": runtime.get("dimensions"),
     }
 
 
@@ -412,6 +416,291 @@ def rag(
         "sources": references,
         "results": sources,
     }
+
+
+class RagStreamRequest(BaseModel):
+    q: str = Field(min_length=2, max_length=500)
+    category: str | None = None
+    limit: int = Field(default=5, ge=1, le=8)
+
+
+def sse_event(event, payload):
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+@app.post("/api/rag/stream")
+def rag_stream(request: RagStreamRequest):
+    service = get_runtime()
+    validate_category(service, request.category)
+    query_text = request.q.strip()
+    if len(query_text) < 2:
+        raise HTTPException(status_code=422, detail="Query must contain at least 2 characters.")
+
+    def generate_events():
+        started = time.perf_counter()
+        active_stage = "query"
+
+        def stage_event(stage, status, explanation, **metrics):
+            return sse_event(
+                "stage",
+                {
+                    "stage": stage,
+                    "status": status,
+                    "explanation": explanation,
+                    **metrics,
+                },
+            )
+
+        try:
+            yield stage_event(
+                "query", "running", "Validating the query and search settings."
+            )
+            yield stage_event(
+                "query",
+                "completed",
+                "Query and search settings are valid.",
+                elapsed_ms=round((time.perf_counter() - started) * 1000, 2),
+            )
+
+            active_stage = "embedding"
+            step_started = time.perf_counter()
+            yield stage_event(
+                active_stage, "running", "Encoding the query with the active embedding model."
+            )
+            vector = encode_query(service, query_text)
+            yield stage_event(
+                active_stage,
+                "completed",
+                f"Generated a {service['dimensions']}-dimensional query embedding.",
+                elapsed_ms=round((time.perf_counter() - step_started) * 1000, 2),
+                model=MODEL_NAME,
+                dimensions=service["dimensions"],
+            )
+
+            candidate_limit = min(max(request.limit * 4, request.limit), 80)
+            active_stage = "vector"
+            step_started = time.perf_counter()
+            yield stage_event(
+                active_stage, "running", "Searching LanceDB for nearest vector neighbors."
+            )
+            vector_query = (
+                service["table"].search(vector).distance_type("cosine")
+            )
+            vector_rows = (
+                apply_category_filter(vector_query, request.category)
+                .limit(candidate_limit)
+                .to_list()
+            )
+            yield stage_event(
+                active_stage,
+                "completed",
+                "LanceDB vector search returned candidate articles.",
+                elapsed_ms=round((time.perf_counter() - step_started) * 1000, 2),
+                result_count=len(vector_rows),
+            )
+
+            active_stage = "fts"
+            step_started = time.perf_counter()
+            yield stage_event(
+                active_stage, "running", "Searching the full-text index with BM25."
+            )
+            text_query = service["table"].search(query_text, query_type="fts")
+            text_rows = (
+                apply_category_filter(text_query, request.category)
+                .limit(candidate_limit)
+                .to_list()
+            )
+            yield stage_event(
+                active_stage,
+                "completed",
+                "Full-text search returned BM25-ranked candidate articles.",
+                elapsed_ms=round((time.perf_counter() - step_started) * 1000, 2),
+                result_count=len(text_rows),
+                ranking="BM25",
+            )
+
+            active_stage = "fusion"
+            step_started = time.perf_counter()
+            yield stage_event(
+                active_stage,
+                "running",
+                "Combining vector and keyword rankings with Reciprocal Rank Fusion.",
+            )
+            sources = reciprocal_rank_fusion(
+                vector_rows, text_rows, limit=request.limit
+            )
+            yield stage_event(
+                active_stage,
+                "completed",
+                "RRF ranked the combined candidate set.",
+                elapsed_ms=round((time.perf_counter() - step_started) * 1000, 2),
+                result_count=len(sources),
+            )
+            yield sse_event(
+                "retrieved",
+                {
+                    "results": sources,
+                    "sources": [
+                        {
+                            "reference": f"[{position}]",
+                            "article_id": source["article_id"],
+                            "category": source["category"],
+                        }
+                        for position, source in enumerate(sources, start=1)
+                    ],
+                },
+            )
+            if not sources:
+                yield stage_event(
+                    "context", "failed", "No relevant articles were found."
+                )
+                yield sse_event(
+                    "error",
+                    {"detail": "No relevant articles found.", "stage": "context"},
+                )
+                return
+
+            active_stage = "context"
+            step_started = time.perf_counter()
+            yield stage_event(
+                active_stage, "running", "Assembling ranked articles into the model context."
+            )
+            context = "\n\n".join(
+                f"[{position}] Article ID: {source['article_id']}\n"
+                f"Category: {source['category']}\n{source['text']}"
+                for position, source in enumerate(sources, start=1)
+            )
+            prompt = (
+                "Answer the question using only the supplied news articles. "
+                "If they do not contain the answer, say that the articles do not "
+                "provide enough information. Cite each factual statement with the "
+                "article reference shown in square brackets (for example [1]). "
+                "Do not invent references or use outside knowledge.\n\n"
+                f"Question: {query_text}\n\nArticles:\n{context}\n\nAnswer:"
+            )
+            yield stage_event(
+                active_stage,
+                "completed",
+                "Prepared the prompt with numbered references tied to retrieved article IDs.",
+                elapsed_ms=round((time.perf_counter() - step_started) * 1000, 2),
+                context_articles=len(sources),
+            )
+
+            active_stage = "generation"
+            step_started = time.perf_counter()
+            yield stage_event(
+                active_stage,
+                "running",
+                "Ollama is generating the answer; response tokens will stream as received.",
+                model=OLLAMA_MODEL,
+            )
+            ollama_request = Request(
+                f"{OLLAMA_BASE_URL}/api/generate",
+                data=json.dumps(
+                    {"model": OLLAMA_MODEL, "prompt": prompt, "stream": True}
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            answer_parts = []
+            with urlopen(ollama_request, timeout=300) as response:
+                for raw_line in response:
+                    if not raw_line.strip():
+                        continue
+                    payload = json.loads(raw_line.decode("utf-8"))
+                    if not isinstance(payload, dict):
+                        raise ValueError("Ollama returned an invalid response.")
+                    if payload.get("error"):
+                        raise ValueError(str(payload["error"]))
+                    token = payload.get("response", "")
+                    if token:
+                        if not isinstance(token, str):
+                            raise ValueError("Ollama returned an invalid response token.")
+                        answer_parts.append(token)
+                        yield sse_event("token", {"text": token})
+            answer = "".join(answer_parts)
+            generation_ms = round(
+                (time.perf_counter() - step_started) * 1000, 2
+            )
+            if not answer.strip():
+                raise ValueError("The configured local LLM returned no answer.")
+            yield stage_event(
+                active_stage,
+                "completed",
+                "Ollama completed generation and the streamed tokens form the answer.",
+                elapsed_ms=generation_ms,
+                model=OLLAMA_MODEL,
+            )
+
+            active_stage = "citations"
+            step_started = time.perf_counter()
+            yield stage_event(
+                active_stage,
+                "running",
+                "Mapping numbered answer references to the retrieved articles."
+            )
+            references = [
+                {
+                    "reference": f"[{position}]",
+                    "article_id": source["article_id"],
+                    "category": source["category"],
+                }
+                for position, source in enumerate(sources, start=1)
+            ]
+            yield stage_event(
+                active_stage,
+                "completed",
+                "Citation targets are linked to the exact retrieved article records.",
+                elapsed_ms=round((time.perf_counter() - step_started) * 1000, 2),
+                reference_count=len(references),
+            )
+            yield sse_event(
+                "done",
+                {
+                    "query": query_text,
+                    "method": "rag",
+                    "model": OLLAMA_MODEL,
+                    "embedding_model": MODEL_NAME,
+                    "answer": answer,
+                    "sources": references,
+                    "results": sources,
+                    "generation_ms": generation_ms,
+                    "elapsed_ms": round(
+                        (time.perf_counter() - started) * 1000, 2
+                    ),
+                },
+            )
+        except TimeoutError:
+            detail = "Ollama did not respond before the request timed out."
+            yield stage_event(active_stage, "failed", detail)
+            yield sse_event("error", {"detail": detail, "stage": active_stage})
+        except HTTPError as error:
+            detail = (
+                f"Ollama returned HTTP {error.code}; verify the server and "
+                f"that model '{OLLAMA_MODEL}' is available."
+            )
+            yield stage_event(active_stage, "failed", detail)
+            yield sse_event("error", {"detail": detail, "stage": active_stage})
+        except URLError:
+            detail = (
+                "Ollama is unavailable at "
+                f"{OLLAMA_BASE_URL}; verify the container and port 11434."
+            )
+            yield stage_event(active_stage, "failed", detail)
+            yield sse_event("error", {"detail": detail, "stage": active_stage})
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+            detail = str(error) or "The configured local LLM returned an invalid response."
+            yield stage_event(active_stage, "failed", detail)
+            yield sse_event("error", {"detail": detail, "stage": active_stage})
+
+    return StreamingResponse(
+        generate_events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.get("/api/versions")

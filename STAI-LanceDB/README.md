@@ -3,6 +3,8 @@
 A CPU-only article search demo built with LanceDB, FastAPI, and
 `sentence-transformers/all-MiniLM-L6-v2`. The existing AG News table contains
 12,000 articles in four categories, with 384-dimensional normalized vectors.
+The presentation UI is a single-page vanilla HTML/CSS/JavaScript application
+served directly by FastAPI; it adds no frontend framework or build step.
 
 ## Run the existing project
 
@@ -11,10 +13,11 @@ The Docker Compose service uses the existing persistent folders:
 - `data/` is mounted at `/app/data` (LanceDB table and source data).
 - `hf-cache/` is mounted at `/root/.cache/huggingface` (model files).
 
-Start the API and frontend:
+Build and start the API and frontend (this builds only the `lancedb` service;
+it does not create, rebuild, or start an Ollama service):
 
 ```powershell
-docker compose up --build -d
+docker compose up -d --build --no-deps lancedb
 docker compose logs -f lancedb
 ```
 
@@ -51,8 +54,25 @@ search, and optional RAG. The corresponding API routes are:
 | `GET /api/search/hybrid?q=...` | Vector + BM25 results fused with RRF |
 | `GET /api/versions` | Current table version history |
 | `GET /api/rag?q=...` | RAG using local Ollama (optional) |
+| `POST /api/rag/stream` | RAG progress events and streamed Ollama tokens (SSE) |
 
 All search routes accept optional `category` and `limit` parameters.
+The streaming route accepts JSON such as
+`{"q":"What are technology companies doing with AI?","limit":5}` and returns
+Server-Sent Events (`stage`, `retrieved`, `token`, `done`, or `error`). Stage
+completion and elapsed times are emitted only after the corresponding query
+encoding, LanceDB search, fusion, context, or Ollama operation completes.
+Token event text concatenates exactly to the `answer` in the final `done`
+event. Its numbered source map uses the same article IDs and order as
+`results`. The existing non-streaming `/api/rag` response remains available
+with its prior response shape.
+
+Open the presentation UI at [http://localhost:8000](http://localhost:8000).
+RAG is selected by default; exact vector, ANN, BM25 full-text, and hybrid
+retrieval remain available from the search-method selector. The RAG view
+shows real pipeline states, ranked source articles, vector/FTS contribution
+ranks when returned by LanceDB, and clickable citations. Retrieval-only
+methods explicitly do not claim LLM or pipeline progress.
 
 ### Build the ANN index
 
